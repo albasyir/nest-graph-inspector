@@ -1,3 +1,4 @@
+import './test-support/without-node-web-storage.ts'
 import { strict as assert } from 'node:assert'
 import type { GraphLayout } from 'nest-graph-inspector'
 import {

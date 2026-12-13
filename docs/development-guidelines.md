@@ -124,7 +124,7 @@ pnpm --filter nest-graph-inspector run test:e2e:cli   # the export CLI compiled 
 
 `lib/src/cli/root-module-detection.e2e.spec.ts` matches Jest's `*.spec.ts`
 pattern, so the library's `test` — and `verify` — run it too. CI also runs it
-alone, in its CLI export e2e job on Node 20, 22 and 24.
+alone, in its CLI export e2e job on Node 20, 22, 24 and 26.
 
 ### Demo e2e tests
 
