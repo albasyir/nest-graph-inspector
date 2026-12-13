@@ -1659,6 +1659,16 @@ load-bearing:
 The library must be built first every time
 ([why](#the-three-packages-and-the-direction-of-dependency)).
 
+`compose.yaml` and the `Dockerfile` beside it run the same scripts in a
+container: `docker compose up` runs `dev` against the bind-mounted checkout,
+and `docker compose run --rm test` runs `verify` and the demo's e2e suites
+against a copy of it. Nothing in `lib/`, `demo/` or `site/` knows about Docker.
+The demo still binds its inspector outputs to `localhost`;
+`docker/port-forward.mjs` passes 53371 and 53372 from the container's
+interface to `localhost`, and compose publishes every port on the host's
+loopback only, so the inspector is reachable from the developer's machine and
+nowhere else, as it is outside Docker.
+
 Test runners differ per package, on purpose: `lib/` uses Jest with specs beside
 the code (`*.spec.ts`) — `cli/bin.spec.ts` and
 `cli/root-module-detection.e2e.spec.ts` among them compile the package into
@@ -1820,6 +1830,11 @@ without knowing what it buys.
 
 Facts a code change can invalidate, and the file to check:
 
+- That the Docker dev service publishes 3000, 53371 and 53372 under their own
+  numbers and forwards 53371 and 53372 to `localhost` — `compose.yaml` and
+  `docker/port-forward.mjs`, against the demo's inspector ports in
+  `demo/src/app.module.ts` and `____DEV_VIEWER_BASE_URL` in the root
+  `package.json`
 - Schema version `'3'` — `lib/src/types/graph-output.schema.ts`
 - Viewer minimum version `3` — `site/app/utils/graph-output-support.ts`
 - Default host/port `0.0.0.0:53371` — `lib/src/adapters/http-output.adapter.ts`
