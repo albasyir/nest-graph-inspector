@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/.nuxt
+**/.output
+**/.data
+**/coverage
+.git
+.env
+.env.*
+!.env.example
+demo/tmp
+site/public/nodepod-demo
+playwright-report
+test-results
+.pnpm-store

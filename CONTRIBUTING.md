@@ -73,6 +73,31 @@ gitignored, so running the site alone in a fresh checkout leaves the demo with
 nothing to load until `build:nodepod` has run — `pnpm run dev` from the root
 does it for you.
 
+## Docker
+
+With Docker installed you need neither Node nor pnpm on the host:
+
+```bash
+cp .env.example .env              # optional; every setting in it is optional
+docker compose up                 # pnpm run dev: the site on :3000, the demo on :8889
+docker compose run --rm test      # pnpm run verify, then the demo's e2e suites
+```
+
+`dev` mounts the checkout, so edits reload as they do outside Docker, and keeps
+`node_modules` in volumes of its own, installed for the container's platform.
+`test` copies the checkout into the image instead and runs against exactly
+that, so rebuild it after a change: `docker compose build test`. Both build on
+Node 22 unless `NODE_VERSION` in `.env` names another release; the whole
+workspace needs Node 22 or later.
+
+The ports are published on the host's loopback only, and 3000, 53371 and 53372
+keep their numbers, because the viewer link the demo prints names them. The
+demo binds its inspector outputs to `localhost`, which a published port cannot
+reach; `docker/port-forward.mjs` listens on the container's own interface and
+passes 53371 and 53372 on to `localhost`. Set
+`NEST_GRAPH_INSPECTOR_TOKEN_SECRET` in `.env` to keep a printed viewer link
+working across the demo's restarts.
+
 ## Expectations for a change
 
 - **Tests.** `lib/` is covered by Jest specs next to the code they test

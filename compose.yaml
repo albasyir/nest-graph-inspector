@@ -1,0 +1,52 @@
+# `docker compose up` runs `pnpm run dev`; `docker compose run --rm test` runs
+# `pnpm run verify` and the demo's e2e suites. See "Docker" in CONTRIBUTING.md.
+name: nest-graph-inspector
+
+services:
+  dev:
+    build:
+      context: .
+      target: dev
+      args:
+        NODE_VERSION: ${NODE_VERSION:-22}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      # Nuxt's dev server listens on localhost unless told otherwise, which a
+      # published port cannot reach.
+      HOST: 0.0.0.0
+      NUXT_HOST: 0.0.0.0
+    volumes:
+      - .:/repo
+      # node_modules stay in the container: the host's, if any, were built for
+      # another platform.
+      - node_modules:/repo/node_modules
+      - lib_node_modules:/repo/lib/node_modules
+      - demo_node_modules:/repo/demo/node_modules
+      - site_node_modules:/repo/site/node_modules
+    # Published on the host's loopback only, as the demo binds its inspector
+    # outputs to localhost. 3000, 53371 and 53372 have to keep their numbers on
+    # the host: the viewer link the demo prints names them.
+    ports:
+      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:${DEMO_PORT:-8889}:8889"
+      - "127.0.0.1:53371:53371"
+      - "127.0.0.1:53372:53372"
+
+  test:
+    profiles: [test]
+    build:
+      context: .
+      target: test
+      args:
+        NODE_VERSION: ${NODE_VERSION:-22}
+    env_file:
+      - path: .env
+        required: false
+
+volumes:
+  node_modules:
+  lib_node_modules:
+  demo_node_modules:
+  site_node_modules:
