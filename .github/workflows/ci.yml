@@ -13,19 +13,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  # The whole workspace, site included, on every Node release from 22 on.
-  # Node 20 and 21 cannot run the site's tooling — its unit tests use
-  # `node --experimental-strip-types` (Node 22.6+), its ESLint config needs
-  # `Object.groupBy` (Node 21+), and Nuxt's install step refuses Node 21 — so
-  # those two run the library, the CLI export e2e and the demo e2e below,
-  # which are what a project using the package runs on.
+  # CI tests the LTS releases from Node 20 to 26. The whole workspace, site
+  # included, runs from Node 22 on: Node 20 cannot run the site's tooling — its
+  # unit tests use `node --experimental-strip-types` (Node 22.6+) and its ESLint
+  # config needs `Object.groupBy` (Node 21+) — so Node 20 runs the library, the
+  # CLI export e2e and the demo e2e below, which are what a project using the
+  # package runs on.
   verify:
     name: Lint, typecheck, test, build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        node: [22, 23, 24, 25, 26]
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -63,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 21, 22, 23, 24, 25, 26]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -74,9 +74,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
-      # The library alone: the site's install step refuses Node 21.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter "nest-graph-inspector..."
+        run: pnpm install --frozen-lockfile
 
       - name: Test library
         run: pnpm --filter nest-graph-inspector run test
@@ -91,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 21, 22, 23, 24, 25, 26]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -102,9 +101,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
-      # The library alone: the site's install step refuses Node 21.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter "nest-graph-inspector..."
+        run: pnpm install --frozen-lockfile
 
       # Compiles the package from source into a temporary project and runs
       # its bin with node against fixture applications laid out as nest build,
@@ -159,7 +157,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 21, 22, 23, 24, 25, 26]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -170,10 +168,8 @@ jobs:
           node-version: ${{ matrix.node }}
           cache: pnpm
 
-      # The demo and the library it imports: the site's install step refuses
-      # Node 21.
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile --filter "nest-graph-inspector-demo..."
+        run: pnpm install --frozen-lockfile
 
       # The demo imports nest-graph-inspector through its published entry
       # points, and the export suites run its built CLI.

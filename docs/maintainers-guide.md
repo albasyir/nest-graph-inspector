@@ -100,11 +100,11 @@ Related reading:
 ### `.github/workflows/ci.yml`
 
 The verification pipeline. Runs on every pull request and every push to `main`:
-1. `verify` — lint, typecheck, test, and build the library and demo across the workspace, on Node 22, 23, 24, 25 and 26. Node 20 and 21 are left out because the site's tooling cannot run on them: its unit tests use `node --experimental-strip-types` (Node 22.6+), its ESLint config needs `Object.groupBy` (Node 21+), and Nuxt's install step refuses Node 21.
-2. `library-matrix` — tests and builds `nest-graph-inspector` on every Node release from 20 to 26, installing only the library.
-3. `cli-e2e` — runs `lib/src/cli/root-module-detection.e2e.spec.ts` alone on every Node release from 20 to 26.
+1. `verify` — lint, typecheck, test, and build the library and demo across the workspace, on Node 22, 24 and 26. Node 20 is left out because the site's tooling cannot run on it: its unit tests use `node --experimental-strip-types` (Node 22.6+) and its ESLint config needs `Object.groupBy` (Node 21+).
+2. `library-matrix` — tests and builds `nest-graph-inspector` on Node 20, 22, 24 and 26.
+3. `cli-e2e` — runs `lib/src/cli/root-module-detection.e2e.spec.ts` alone on Node 20, 22, 24 and 26.
 4. `site` — builds the library, builds the demo payload, then generates the Nuxt site to catch site-breaking library changes.
-5. `demo-e2e` (Demo e2e) — on every Node release from 20 to 26, installing only the demo and the library, builds the library and runs `pnpm --filter nest-graph-inspector-demo run test:e2e`: the demo's Jest e2e suites, in band.
+5. `demo-e2e` (Demo e2e) — on Node 20, 22, 24 and 26, builds the library and runs `pnpm --filter nest-graph-inspector-demo run test:e2e`: the demo's Jest e2e suites, in band.
 6. `viewer-e2e` (Viewer e2e (browser)) — builds the library, the demo payload and the site as the `site` job does, installs Chromium, and runs `pnpm --filter nest-graph-inspector-demo run test:e2e:browser`; on failure it uploads the Playwright report and traces as the `playwright-report` artifact.
 
 Node version for the non-matrix jobs comes from `.nvmrc`.

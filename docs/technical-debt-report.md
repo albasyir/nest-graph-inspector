@@ -229,9 +229,9 @@ by CI.
 **Status (Unreleased)**
 
 Resolved. `.github/workflows/ci.yml` runs on every pull request and every push
-to `main`: lint, typecheck, test and build across the workspace on Node 22 to
-26; the library, the export CLI's e2e and the demo's e2e suites (Demo e2e,
-`test:e2e`) on Node 20 to 26; a full site build; and the viewer in Chromium against the demo run as a process
+to `main`: lint, typecheck, test and build across the workspace on Node 22, 24
+and 26; the library, the export CLI's e2e and the demo's e2e suites (Demo e2e,
+`test:e2e`) on Node 20, 22, 24 and 26; a full site build; and the viewer in Chromium against the demo run as a process
 (Viewer e2e (browser), `test:e2e:browser`).
 
 ---
