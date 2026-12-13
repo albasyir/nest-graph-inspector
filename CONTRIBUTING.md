@@ -16,7 +16,10 @@ Repository-level design docs live in [`docs/`](./docs).
 
 ## Prerequisites
 
-- Node.js — the version in [`.nvmrc`](./.nvmrc) (Node 20, 22 and 24 are tested in CI)
+- Node.js — the version in [`.nvmrc`](./.nvmrc). CI tests the library, the
+  export CLI and the demo on every release from Node 20 to 26, and the whole
+  workspace, site included, from Node 22 to 26, because the site's tooling needs
+  Node 22
 - pnpm — the version pinned by `packageManager` in the root `package.json`
 
 ```bash
@@ -106,9 +109,9 @@ Scopes in use: `lib`, `demo`, `site`, `deps`, or omit it for repo-wide changes.
 1. Branch from `main`.
 2. Run `pnpm run verify`.
 3. Open the PR and fill in the template.
-4. CI runs lint, typecheck, tests on Node 20/22/24, the export CLI's e2e on
-   Node 20/22/24, a full site build, the demo's e2e suites, and the viewer's
-   browser suite.
+4. CI runs lint, typecheck, tests and build on Node 22 to 26; the library's
+   tests, the export CLI's e2e and the demo's e2e suites on Node 20 to 26; a
+   full site build; and the viewer's browser suite.
 
 ## Releasing
 
