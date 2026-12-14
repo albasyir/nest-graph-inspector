@@ -21,7 +21,9 @@ import { AccessTokenService } from './access-token.service';
 
 /**
  * The `ignore.paths` applied when neither `paths` nor its alias `path` is
- * configured. Setting either replaces this list, so spread it into the new
+ * configured. It leaves out every module, provider, and controller loaded
+ * from an installed package, Nest's own `InternalCoreModule`, `ModuleRef`,
+ * and `ApplicationConfig` among them. Setting either replaces this list, so spread it into the new
  * one to keep it: `paths: [...DEFAULT_IGNORE_PATHS, '/admin']`.
  */
 export const DEFAULT_IGNORE_PATHS = ['**/node_modules/**'] as const;
