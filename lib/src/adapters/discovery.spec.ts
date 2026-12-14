@@ -1172,6 +1172,27 @@ describe(`${DiscoveryAdapter.name} ignore options`, () => {
     expect(memberNames(tree.providers)).toEqual([VendorService.name]);
   });
 
+  it("ignores a provider from node_modules by default when an application barrel copies its class", () => {
+    class VendorService {}
+    const declared = "/repo/node_modules/vendor/dist/vendor.service.js";
+
+    const tree = scanIgnoring(
+      undefined,
+      moduleFixture(RootModule, { providers: [classWrapper(VendorService)] }),
+      sourceMetadataFor(),
+      {
+        // `module.exports = { ...require("vendor") }` enters the cache first.
+        "/repo/dist/vendor.js": {
+          exports: { VendorService },
+          children: [{ filename: declared }],
+        },
+        [declared]: { exports: { VendorService } },
+      },
+    );
+
+    expect(tree.providers).toEqual([]);
+  });
+
   it("matches a path pattern against the loaded file when the source project has another class of the same name", () => {
     // The application declares its own ConfigService; the one this module
     // registers comes from an installed package.

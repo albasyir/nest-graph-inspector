@@ -37,6 +37,51 @@ describe(RuntimeClassFileLocator.name, () => {
     expect(getter).not.toHaveBeenCalled();
   });
 
+  it('leaves a class to the file a barrel requires, when the barrel copies or forwards its exports as data', () => {
+    class Copied {}
+    class Forwarded {}
+    const declared = '/app/node_modules/vendor/declared.js';
+    const forwarded = { Forwarded };
+    const locator = new RuntimeClassFileLocator(() => ({
+      // Barrels enter the cache before the files they require.
+      '/app/src/copy.js': {
+        exports: { Copied },
+        children: [{ filename: '/app/src/indirect.js' }],
+      },
+      '/app/src/indirect.js': { exports: {}, children: [{ filename: declared }] },
+      '/app/src/forward.js': {
+        exports: forwarded,
+        children: [{ filename: '/app/node_modules/vendor/forwarded.js' }],
+      },
+      [declared]: { exports: { Copied } },
+      '/app/node_modules/vendor/forwarded.js': { exports: forwarded },
+    }));
+
+    expect(locator.getFilePath(Copied)).toBe(declared);
+    expect(locator.getFilePath(Forwarded)).toBe(
+      '/app/node_modules/vendor/forwarded.js',
+    );
+  });
+
+  it('keeps the first file for a class every exporter reaches through a require cycle, and for exporters unrelated by require', () => {
+    class Cyclic {}
+    class Unrelated {}
+    const locator = new RuntimeClassFileLocator(() => ({
+      '/app/a.js': {
+        exports: { Cyclic, Unrelated },
+        children: [{ filename: '/app/b.js' }],
+      },
+      '/app/b.js': {
+        exports: { Cyclic },
+        children: [{ filename: '/app/a.js' }, undefined, {}],
+      },
+      '/app/c.js': { exports: { Unrelated } },
+    }));
+
+    expect(locator.getFilePath(Cyclic)).toBe('/app/a.js');
+    expect(locator.getFilePath(Unrelated)).toBe('/app/a.js');
+  });
+
   it('knows no file for a class no loaded module exports, for built-ins, or for a value that is not a function', () => {
     class Unexported {}
     const locator = new RuntimeClassFileLocator(() => ({
