@@ -7,6 +7,10 @@ import {
 } from "../nest-graph-inspector.module";
 import type { NestGraphInspectorIgnoreOptions } from "../nest-graph-inspector.type";
 import { RuntimeTraceRecorder } from "../runtime-trace.recorder";
+import {
+  RuntimeClassFileLocator,
+  type LoadedModuleCache,
+} from "../runtime-class-file";
 import { SourceMetadataService } from "../source-metadata.service";
 import type { RuntimeTraceSpanType } from "../types/direct-run.type";
 import {
@@ -601,6 +605,7 @@ const scanIgnoring = (
   ignore: NestGraphInspectorIgnoreOptions | undefined,
   root: ModuleFixture,
   sourceMetadata: SourceMetadataService = sourceMetadataFor(),
+  loadedModules: LoadedModuleCache = {},
 ): ModuleTree => {
   const modules = new Map<string, ModuleFixture>();
   const collect = (moduleRef: ModuleFixture): void => {
@@ -613,12 +618,19 @@ const scanIgnoring = (
   };
   collect(root);
 
-  return new DiscoveryAdapter(
+  const discovery = new DiscoveryAdapter(
     { rootModule: root.metatype, outputs: [], ...(ignore ? { ignore } : {}) },
     modules as never,
     new RuntimeTraceRecorder(),
     sourceMetadata,
-  ).scan();
+  );
+  // The modules Node loaded, as given, rather than whatever Jest's own
+  // `require.cache` holds.
+  (
+    discovery as unknown as { runtimeClassFiles: RuntimeClassFileLocator }
+  ).runtimeClassFiles = new RuntimeClassFileLocator(() => loadedModules);
+
+  return discovery.scan();
 };
 
 const allModules = (tree: ModuleTree): ModuleTree[] => [
@@ -1078,5 +1090,106 @@ describe(`${DiscoveryAdapter.name} ignore options`, () => {
     const extended = scan({ paths: [...DEFAULT_IGNORE_PATHS, "**/legacy/**"] });
     expect(moduleNames(extended)).toEqual([RootModule.name]);
     expect(memberNames(extended.providers)).toEqual([AppService.name]);
+  });
+
+  it("ignores modules and providers loaded from node_modules by default, though the source project has no file for them", () => {
+    class VendorModule {}
+    class VendorService {
+      run(): string {
+        return "vendor";
+      }
+    }
+    class VendorConfig {}
+    class VendorController {}
+    class ReExportedVendorModule {}
+    class AppService {
+      run(): string {
+        return "app";
+      }
+    }
+    const loadedModules: LoadedModuleCache = {
+      "/repo/node_modules/vendor/dist/index.js": {
+        filename: "/repo/node_modules/vendor/dist/index.js",
+        exports: { VendorModule, VendorService, VendorController },
+      },
+      "/repo/node_modules/.pnpm/re-exported@1.0.0/node_modules/re-exported/index.js":
+        { exports: ReExportedVendorModule },
+      "/repo/node_modules/vendor/dist/config.js": {
+        exports: { VendorConfig },
+      },
+      "/repo/dist/app.service.js": { exports: { AppService } },
+    };
+
+    const tree = scanIgnoring(
+      undefined,
+      moduleFixture(RootModule, {
+        imports: [
+          moduleFixture(VendorModule),
+          moduleFixture(ReExportedVendorModule),
+        ],
+        providers: [
+          classWrapper(VendorService, new VendorService()),
+          classWrapper(AppService, new AppService()),
+          // A provider Nest registers with an instance and no class, as it
+          // does ApplicationConfig in every module.
+          { token: VendorConfig, instance: new VendorConfig() },
+        ],
+        controllers: [classWrapper(VendorController)],
+        exports: [ReExportedVendorModule, AppService],
+      }),
+      sourceMetadataFor({ "/repo/src/app.service.ts": "class AppService {}" }),
+      loadedModules,
+    );
+
+    expect(moduleNames(tree)).toEqual([RootModule.name]);
+    expect(tree.imports).toEqual([]);
+    expect(memberNames(tree.providers)).toEqual([AppService.name]);
+    expect(tree.exports).toEqual([AppService.name]);
+    expect(tree.controllers).toEqual([]);
+    expect(isInstrumented(VendorService, "run")).toBe(false);
+    expect(isInstrumented(AppService, "run")).toBe(true);
+  });
+
+  it("keeps classes from node_modules when paths are configured empty", () => {
+    class VendorModule {}
+    class VendorService {}
+
+    const tree = scanIgnoring(
+      { paths: [] },
+      moduleFixture(RootModule, {
+        imports: [moduleFixture(VendorModule)],
+        providers: [classWrapper(VendorService)],
+      }),
+      sourceMetadataFor(),
+      {
+        "/repo/node_modules/vendor/index.js": {
+          exports: { VendorModule, VendorService },
+        },
+      },
+    );
+
+    expect(moduleNames(tree)).toEqual([RootModule.name, VendorModule.name]);
+    expect(memberNames(tree.providers)).toEqual([VendorService.name]);
+  });
+
+  it("matches a path pattern against the loaded file when the source project has another class of the same name", () => {
+    // The application declares its own ConfigService; the one this module
+    // registers comes from an installed package.
+    class ConfigService {}
+
+    const tree = scanIgnoring(
+      undefined,
+      moduleFixture(RootModule, { providers: [classWrapper(ConfigService)] }),
+      sourceMetadataFor({
+        "/repo/src/config.service.ts": "class ConfigService {}",
+      }),
+      {
+        "/repo/node_modules/@nestjs/config/dist/config.service.js": {
+          exports: { ConfigService },
+        },
+      },
+    );
+
+    expect(tree.providers).toEqual([]);
   });
 });

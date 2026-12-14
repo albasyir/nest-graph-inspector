@@ -47,7 +47,30 @@ command, its options, exit codes, and output — see
 
 ## Breaking changes
 
-### Unreleased — `ignore` defaults to `node_modules` paths only
+### Unreleased — the default `node_modules` pattern now hides installed packages
+
+The default `ignore` is unchanged, `{ paths: ['**/node_modules/**'] }`, but it
+now does what it says. A class's file is also the file the running class was
+loaded from (see [Which source file a class has](#nestgraphinspectorignoreoptions)),
+so modules, providers, and controllers that come from installed packages —
+`InternalCoreModule`, `ModuleRef` and `ApplicationConfig` in every module, and
+third-party modules such as a config or ORM module — are left out of the
+default graph, are not instrumented for runtime tracing, and are not Direct
+Run targets. An application provider that injects one keeps the dependency,
+so the edge to the package's module stays; Nest's own providers named in
+`nestCoreProviders` still gather under `NestJSCoreModule`.
+
+**What a consumer must do:** nothing, unless the graph should keep showing
+installed packages. To do that, turn path matching off, or replace the default
+with your own patterns:
+
+```ts
+NestGraphInspectorModule.forRoot({
+  ignore: { paths: [] },
+});
+```
+
+### 0.15.1 — `ignore` defaults to `node_modules` paths only
 
 The default `ignore` is now `{ paths: ['**/node_modules/**'] }`
 ([`DEFAULT_IGNORE_OPTIONS`](#default_ignore_options-and-default_ignore_paths)).
@@ -73,7 +96,7 @@ NestGraphInspectorModule.forRoot({
 });
 ```
 
-### Unreleased — `ignoreProvider` and `ignoreImport` are replaced by `ignore`
+### 0.15.0 — `ignoreProvider` and `ignoreImport` are replaced by `ignore`
 
 `NestGraphInspectorModuleOptions` no longer accepts `ignoreProvider` or
 `ignoreImport`. Both are folded into one `ignore` object
@@ -421,13 +444,17 @@ to its own default only when none of its keys is set:
 `ignore: { paths: ['/admin'] }` drops them. Write
 `paths: [...DEFAULT_IGNORE_PATHS, '/admin']` to keep both.
 
-**Which source file a class has.** A class's source file is the file that
-declares a class of that name in the application's own TypeScript project, the
-files its `tsconfig.json` includes. Installed packages under `node_modules` are
-not part of that project, so a class from an installed package has no source
-file to match and is kept. In practice the default pattern therefore matches
-only a declaring file the project itself places under a `node_modules`
-directory.
+**Which source file a class has.** A class can have two files, and a `paths`
+pattern that matches either one ignores it: the file that declares a class of
+that name in the application's own TypeScript project — the files its
+`tsconfig.json` includes — and the file the running class was loaded from.
+Installed packages under `node_modules` are not part of that project, so for a
+class from an installed package only the second applies; that is what lets the
+default pattern hide them. The loaded file is the CommonJS module that exports
+the class as a plain property — the file that declares it, not one that
+re-exports it — read from Node's module cache when the graph is first built.
+A class no loaded CommonJS module exports, such as one an ES module or a
+single-file bundle declares, has no loaded file.
 
 **The inspector's own module is never in the graph**, whatever `ignore` says,
 and neither its providers nor a re-export of it appear. Tracing the inspector's

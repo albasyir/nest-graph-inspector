@@ -215,14 +215,17 @@ export interface NestGraphInspectorIgnoreOptions {
    *
    * Matched against a controller's `@Controller()` path (alone and joined
    * with its module's `RouterModule` mount path), a module's `RouterModule`
-   * mount path, and the source file declaring a module, provider, or
-   * controller. A plain string such as `'/admin'` matches that path and
+   * mount path, and the files of a module, provider, or controller class:
+   * the source file declaring a class of that name, and the file the
+   * running class was loaded from — the only one a class from an installed
+   * package has. A plain string such as `'/admin'` matches that path and
    * every path beneath it (`'/admin/users'`); leading and trailing slashes
    * are not significant. Use a glob such as `'**\/internal/**'` for source
    * files, whose paths are absolute.
    *
-   * Defaults to `DEFAULT_IGNORE_PATHS`, `['**\/node_modules/**']`; set
-   * `paths: []` to ignore no path at all.
+   * Defaults to `DEFAULT_IGNORE_PATHS`, `['**\/node_modules/**']`, which
+   * leaves out what installed packages register, Nest's own modules and
+   * providers included; set `paths: []` to ignore no path at all.
    */
   paths?: IgnorePattern | IgnorePattern[];
   /** Alias of `paths`. */

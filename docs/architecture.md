@@ -203,6 +203,7 @@ than implementing the port.
 | `GraphOutputBuilder` | `graph-output.builder.ts` | Turns the `ModuleTree` into `GraphOutput`: dependency references, Direct Run metadata, cycles. The running inspector and the CLI export both build with it |
 | `DiscoveryAdapter` | `adapters/discovery.ts` | Walks `ModulesContainer` into a `ModuleTree`; instruments providers for tracing |
 | `SourceMetadataService` | `source-metadata.service.ts` | ts-morph project; JSDoc and parameter-type lookup by class name |
+| `RuntimeClassFileLocator` | `runtime-class-file.ts` | The file a running class was loaded from, by identity in `require.cache`; plain class, not a provider |
 | `RuntimeTraceRecorder` | `runtime-trace.recorder.ts` | Records call spans via `AsyncLocalStorage` |
 | `AccessTokenService` | `access-token.service.ts` | Mints, verifies, and guards with HMAC-signed tokens |
 | `AccessAttemptLimiter` | `access-attempt-limiter.ts` | Per-client lockout for repeated invalid tokens |
@@ -284,15 +285,24 @@ inherits — turns it into `GraphOutput`:
    through it along. Ignored providers and controllers are also left
    uninstrumented for runtime tracing. The default `ignore` is
    `{ paths: ['**/node_modules/**'] }` — `DEFAULT_IGNORE_OPTIONS`, built from
-   `DEFAULT_IGNORE_PATHS` — so source files are looked up unless `paths` is
-   configured empty. A class's source file is whichever file in the
-   `SourceMetadataService` project declares a class of that name, and that
-   project never holds files under `node_modules` (ts-morph leaves
-   dependencies resolved there out of `getSourceFiles()`). Classes from
-   installed packages therefore have no file to match, and the default
-   pattern hides them only if the host's own project places a declaring file
-   under `node_modules`. `InternalCoreModule`, `ModuleRef`, and
-   `ApplicationConfig` are no longer hidden by default.
+   `DEFAULT_IGNORE_PATHS` — so files are looked up unless `paths` is
+   configured empty. A class has up to two files, and a pattern matching
+   either ignores it: whichever file in the `SourceMetadataService` project
+   declares a class of that name, and the file the running class was loaded
+   from, which `RuntimeClassFileLocator` finds by identity in Node's
+   `require.cache` — the CommonJS module exporting it as a plain data
+   property, so a re-exporting `index.js`, whose accessors it never calls,
+   does not count. The `SourceMetadataService` project never holds files
+   under `node_modules` (ts-morph leaves dependencies resolved there out of
+   `getSourceFiles()`), so for a class from an installed package only the
+   loaded file applies, and that is what makes the default hide installed
+   packages: `InternalCoreModule`, the `ModuleRef` and `ApplicationConfig`
+   Nest registers in every module, and third-party modules and their
+   providers. Dependencies on them stay, as for any ignored node, and
+   providers named in `nestCoreProviders` still fold into the virtual module
+   below. A class no loaded CommonJS module exports — one an ES module or a
+   single-file bundle such as the in-browser demo declares — has no loaded
+   file, which is why the demo payload filters Nest's internals itself.
    The inspector's own module is the one exception `ignore` cannot undo:
    `DiscoveryAdapter` skips any module whose class is
    `NestGraphInspectorModule`, along with its providers and any re-export of
@@ -1829,6 +1839,8 @@ Facts a code change can invalidate, and the file to check:
   and `DEFAULT_IGNORE_OPTIONS` in `lib/src/nest-graph-inspector.module.ts`
 - That the source index excludes `node_modules` — `SourceMetadataService` in
   `lib/src/source-metadata.service.ts`, and the ts-morph version it runs on
+- That a class's loaded file comes from `require.cache` data exports —
+  `RuntimeClassFileLocator` in `lib/src/runtime-class-file.ts`
 - Layout schema version `'1'` — `lib/src/types/graph-layout.schema.ts`
 - Default layout file `./.muse` and the 10 MiB layout body limit —
   `DEFAULT_LAYOUT_FILE_PATH` and `MAX_LAYOUT_BODY_BYTES` in

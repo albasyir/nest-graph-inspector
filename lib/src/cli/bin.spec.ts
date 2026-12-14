@@ -452,7 +452,7 @@ describe("nest-graph-inspector bin", () => {
     expect(result.stdout).not.toContain("late output");
     const graph = JSON.parse(result.stdout) as GraphOutput;
     expect(result.stdout.length).toBeGreaterThan(64 * 1024);
-    expect(graph.modules.NoisyModule.providers.length).toBeGreaterThan(3_000);
+    expect(graph.modules.NoisyModule.providers.length).toBe(3_000);
     // Printed through the stream's own write, which the application's
     // replacement of process.stderr.write does not reach.
     expect(result.stderr).toContain(
@@ -503,9 +503,11 @@ describe("nest-graph-inspector bin", () => {
       "imports NestGraphInspectorModule from a different copy of nest-graph-inspector",
     );
     const graph = readGraph(out);
-    // The other copy's module is still left out, but its options went unread.
+    // The other copy's module is still left out, but its options went unread,
+    // as the warning above says. The defaults hide InternalCoreModule too,
+    // since it is loaded from node_modules, so the graph cannot tell.
     expect(graph.modules).not.toHaveProperty("NestGraphInspectorModule");
-    expect(graph.modules.AppModule.imports).toEqual(["InternalCoreModule"]);
+    expect(graph.modules.AppModule.imports).toEqual([]);
     expect(existsSync(join(olderProjectDir, "ran.log"))).toBe(false);
   }, SPAWN_TIMEOUT_MS);
 
