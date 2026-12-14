@@ -723,6 +723,21 @@ export class DiscoveryAdapter {
   }
 
   /**
+   * The source file declaring a class of this name in the source project.
+   * The demo payload build (`demo/scripts/build-nodepod-payload.ts`) patches
+   * the compiled adapter to call it, so keep its name and signature.
+   */
+  private classFilePath(
+    className: string | null | undefined,
+  ): string | undefined {
+    const filePath = className
+      ? this.sourceMetadata.getClassFilePath(className)
+      : undefined;
+
+    return filePath ? normalizePath(filePath) : undefined;
+  }
+
+  /**
    * The files a class is known by: the source file declaring a class of that
    * name in the source project, and the file the running class itself was
    * loaded from. A class from an installed package has only the second, as
@@ -732,9 +747,7 @@ export class DiscoveryAdapter {
     className: string | null | undefined,
     classRef: unknown,
   ): string[] {
-    const sourceFilePath = className
-      ? this.sourceMetadata.getClassFilePath(className)
-      : undefined;
+    const sourceFilePath = this.classFilePath(className);
     const loadedFilePath = this.runtimeClassFiles.getFilePath(classRef);
 
     return [
