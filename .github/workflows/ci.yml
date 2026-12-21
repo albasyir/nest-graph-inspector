@@ -13,9 +13,19 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # CI tests the LTS releases from Node 20 to 26. The whole workspace, site
+  # included, runs from Node 22 on: Node 20 cannot run the site's tooling — its
+  # unit tests use `node --experimental-strip-types` (Node 22.6+) and its ESLint
+  # config needs `Object.groupBy` (Node 21+) — so Node 20 runs the library, the
+  # CLI export e2e and the demo e2e below, which are what a project using the
+  # package runs on.
   verify:
-    name: Lint, typecheck, test, build
+    name: Lint, typecheck, test, build (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -23,7 +33,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node }}
           cache: pnpm
 
       - name: Install dependencies
@@ -53,7 +63,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22, 24]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -80,7 +90,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        node: [20, 22, 24]
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -141,9 +151,13 @@ jobs:
           NUXT_APP_BASE_URL: /nest-graph-inspector/
 
   demo-e2e:
-    name: Demo e2e
+    name: Demo e2e (Node ${{ matrix.node }})
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        node: [20, 22, 24, 26]
     steps:
       - uses: actions/checkout@v7
 
@@ -151,7 +165,7 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version-file: .nvmrc
+          node-version: ${{ matrix.node }}
           cache: pnpm
 
       - name: Install dependencies

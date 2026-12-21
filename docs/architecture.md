@@ -877,7 +877,7 @@ rspack and a Nest CLI monorepo leave them, requiring the right root module of
 every export, and of every run — refused or not — that main.ts never ran and
 nothing listened: main.ts records its bootstrap, and a preload in
 `NODE_OPTIONS` records and refuses every `listen()`. CI runs that spec on its
-own, on Node 20, 22 and 24, as CLI export e2e; it is also part of the
+own, on Node 20, 22, 24 and 26, as CLI export e2e; it is also part of the
 library's `test`. `demo/test/graph-export.e2e-spec.ts` requires the demo's
 export to equal the running demo's `/output.json` byte for byte.
 
@@ -1685,7 +1685,7 @@ Workflows:
 
 | Workflow | Trigger | What it gates |
 |---|---|---|
-| `ci.yml` | PR, push to `main` | `verify` job; library on Node 20/22/24; CLI export e2e on Node 20/22/24, `lib/src/cli/root-module-detection.e2e.spec.ts` alone; a full site build including the payload boot check; Demo e2e, the demo's Jest e2e suites (`test:e2e`); Viewer e2e (browser), the viewer in Chromium against the demo run as a process (`test:e2e:browser`) |
+| `ci.yml` | PR, push to `main` | `verify` job on Node 22/24/26 (the site's tooling needs Node 22); library on Node 20/22/24/26; CLI export e2e on Node 20/22/24/26, `lib/src/cli/root-module-detection.e2e.spec.ts` alone; a full site build including the payload boot check; Demo e2e on Node 20/22/24/26, the demo's Jest e2e suites (`test:e2e`); Viewer e2e (browser), the viewer in Chromium against the demo run as a process (`test:e2e:browser`) |
 | `deploy-site.yml` | GitHub release published | Re-runs lint/typecheck/test, stamps the version from the release tag, publishes to npm with provenance, then builds and deploys the site to Pages |
 | `publish-test-package.yml` | manual | Publishes a prerelease under the `test` dist-tag |
 | `redeploy-site-on-tag.yml` | manual | Rebuilds and redeploys the site from any ref |
@@ -1920,7 +1920,7 @@ Facts a code change can invalidate, and the file to check:
   monorepo (`"builder": "rspack"`; older versions `"webpack": true`) —
   `src/lib/sub-app/sub-app.factory.ts` in `@nestjs/schematics`
 - That the CLI export e2e job runs `root-module-detection.e2e.spec.ts` alone,
-  on Node 20, 22 and 24 — `cli-e2e` in `.github/workflows/ci.yml`, and
+  on Node 20, 22, 24 and 26 — `cli-e2e` in `.github/workflows/ci.yml`, and
   `test:e2e:cli` in `lib/package.json`
 - That Nest's preview allowlist holds only `InternalCoreModule`, and what
   preview mode skips — `InitializeOnPreviewAllowlist` and

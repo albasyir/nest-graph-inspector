@@ -955,6 +955,46 @@ export class ChatWebLlm extends BaseChatModel<ChatWebLlmCallOptions> {
     })
   }
 
+  /**
+   * Walking away from a stream — a `break` in the caller's loop — has to reach
+   * the worker even while the generator is parked waiting for its next delta.
+   * LangChain passes the abandonment on as the generator's `return()`, and an
+   * async generator runs that only once its pending `next()` has settled. A
+   * runtime that pulls the next chunk before the caller asks for it (Node 25
+   * and later do) leaves that `next()` waiting on a delta only an interrupt
+   * would end, so `return()` never arrives. The stream therefore carries a
+   * signal of its own, aborted once the abandonment has started, and the abort
+   * listener in `_streamResponseChunks` interrupts the engine.
+   */
+  override async stream(
+    input: BaseLanguageModelInput,
+    options?: Partial<ChatWebLlmCallOptions>
+  ): ReturnType<BaseChatModel<ChatWebLlmCallOptions>['stream']> {
+    const abandoned = new AbortController()
+    const signal = options?.signal
+      ? AbortSignal.any([options.signal, abandoned.signal])
+      : abandoned.signal
+    const stream = await super.stream(input, { ...options, signal })
+    const finish = stream.return.bind(stream)
+    const fail = stream.throw.bind(stream)
+
+    // Aborted after the stream is cancelled, not before: an abort first would
+    // fail the pull in flight and error the stream, and the caller's `break`
+    // would then throw that error instead of simply leaving the loop.
+    stream.return = () => {
+      const left = finish()
+      abandoned.abort()
+      return left
+    }
+    stream.throw = (cause) => {
+      const left = fail(cause)
+      abandoned.abort()
+      return left
+    }
+
+    return stream
+  }
+
   override async* _streamResponseChunks(
     messages: BaseMessage[],
     options: this['ParsedCallOptions'],
