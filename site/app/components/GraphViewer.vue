@@ -3137,6 +3137,12 @@ watch(showJsDocOnHover, () => {
   closeJsDocHoverCard()
 })
 
+// A new graph may no longer hold the node a card is about, nor fire the
+// mouseleave that would have closed it.
+watch(graphData, () => {
+  closeJsDocHoverCard()
+})
+
 onMounted(() => {
   syncDirectRunOn()
   // The first automatic layout is asked for as soon as the viewer is in the

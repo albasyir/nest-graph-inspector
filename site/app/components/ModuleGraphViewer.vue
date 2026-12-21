@@ -419,6 +419,20 @@ function scheduleJsDocHoverClose(nodeId: string): void {
 
 onBeforeUnmount(closeJsDocHoverCard)
 
+// Turned off — in the navigator's settings, or in another tab — a card already
+// up, or about to open, goes.
+watch(showJsDocOnHover, (isOn) => {
+  if (!isOn) {
+    closeJsDocHoverCard()
+  }
+})
+
+// Another module or another graph: the node a card is about may be gone, and
+// with it the mouseleave that would have closed the card.
+watch([() => props.moduleName, () => props.graphData], () => {
+  closeJsDocHoverCard()
+})
+
 // Direct Run, docked: beside the canvas, or below it on a narrow screen.
 
 /** Node id of the provider or controller whose Direct Run panel is open. */
