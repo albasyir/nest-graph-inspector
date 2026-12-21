@@ -168,11 +168,9 @@ describe("exportGraph", () => {
     );
     expect(graph.modules).not.toHaveProperty("NestGraphInspectorModule");
     // The inspector's `ignore` applies: no metrics service, no /admin
-    // controller. Nest's own ModuleRef and ApplicationConfig are not ignored
-    // by default.
+    // controller. Nest's own ModuleRef and ApplicationConfig, loaded from
+    // node_modules, are ignored by default.
     expect(providerNames(graph, "FixtureDocumentsModule")).toEqual([
-      "ModuleRef",
-      "ApplicationConfig",
       "FixtureDocumentService",
       "FixtureAuditService",
     ]);
@@ -353,9 +351,7 @@ describe("exportGraph", () => {
     // graph is the exported one.
     expect(JSON.stringify(graph)).toBe(served);
     expect(
-      graph.modules.FixtureFactoryNamedModule.providers
-        .slice(2) // ModuleRef, ApplicationConfig
-        .map((provider) => [
+      graph.modules.FixtureFactoryNamedModule.providers.map((provider) => [
           provider.name,
           provider.dependencies.map((dependency) => dependency.token),
         ]),
@@ -406,9 +402,9 @@ describe("exportGraph", () => {
     expect(servedAgain).toBe(served);
     expect(JSON.stringify(graph)).toBe(served);
     expect(
-      graph.modules.FixtureEnhancedModule.providers
-        .slice(2) // ModuleRef, ApplicationConfig
-        .map((provider) => provider.name),
+      graph.modules.FixtureEnhancedModule.providers.map(
+        (provider) => provider.name,
+      ),
     ).toEqual(["FixtureGuard", "APP_GUARD", "APP_INTERCEPTOR"]);
   });
 
@@ -519,11 +515,12 @@ describe("exportGraph", () => {
       expect(optionsSource).toBe("defaults");
       expect(warnings).toEqual([]);
       expect(graph.root).toBe("FixtureApplicationModule");
+      // InternalCoreModule is loaded from node_modules, which the default
+      // ignores.
       expect(graph.modules.FixtureApplicationModule.imports).toEqual([
         "FixtureSettingsModule",
         "FixtureDocumentsModule",
         "FixtureAccountsModule",
-        "InternalCoreModule",
       ]);
     });
 

@@ -22,6 +22,7 @@ import { ModuleProvider } from "../types/module-provider.type";
 import { RuntimeTraceSpanType } from "../types/direct-run.type";
 import { RuntimeTraceRecorder } from "../runtime-trace.recorder";
 import { SourceMetadataService } from "../source-metadata.service";
+import { RuntimeClassFileLocator } from "../runtime-class-file";
 import { BUILTIN_PROTOTYPES } from "../direct-run.constants";
 
 /**
@@ -239,6 +240,11 @@ export class DiscoveryAdapter {
   private readonly nestCoreModuleName: string;
   private readonly nestCoreProviders: string[];
   private cachedTree: ModuleTree | undefined;
+  /**
+   * Where a class was loaded from, for `ignore.paths`, when the source
+   * project has no file for it — every class from an installed package.
+   */
+  protected readonly runtimeClassFiles = new RuntimeClassFileLocator();
 
   constructor(
     @Inject(MODULE_OPTIONS_TOKEN)
@@ -607,9 +613,10 @@ export class DiscoveryAdapter {
 
     return (
       matchesAny(this.pathIgnoreMatchers, this.moduleRoutePaths(moduleRef)) ||
-      matchesAny(this.pathIgnoreMatchers, [
-        this.classFilePath(moduleRef.metatype?.name),
-      ])
+      matchesAny(
+        this.pathIgnoreMatchers,
+        this.classFilePaths(moduleRef.metatype?.name, moduleRef.metatype),
+      )
     );
   }
 
@@ -630,9 +637,13 @@ export class DiscoveryAdapter {
       return false;
     }
 
-    return matchesAny(this.pathIgnoreMatchers, [
-      this.classFilePath(this.memberClassName(wrapper)),
-    ]);
+    return matchesAny(
+      this.pathIgnoreMatchers,
+      this.classFilePaths(
+        this.memberClassName(wrapper),
+        this.memberClass(wrapper),
+      ),
+    );
   }
 
   private shouldIgnoreController(
@@ -653,9 +664,13 @@ export class DiscoveryAdapter {
         this.pathIgnoreMatchers,
         this.controllerRoutePaths(wrapper, moduleRef),
       ) ||
-      matchesAny(this.pathIgnoreMatchers, [
-        this.classFilePath(this.memberClassName(wrapper)),
-      ])
+      matchesAny(
+        this.pathIgnoreMatchers,
+        this.classFilePaths(
+        this.memberClassName(wrapper),
+        this.memberClass(wrapper),
+      ),
+      )
     );
   }
 
@@ -707,6 +722,11 @@ export class DiscoveryAdapter {
     ];
   }
 
+  /**
+   * The source file declaring a class of this name in the source project.
+   * The demo payload build (`demo/scripts/build-nodepod-payload.ts`) patches
+   * the compiled adapter to call it, so keep its name and signature.
+   */
   private classFilePath(
     className: string | null | undefined,
   ): string | undefined {
@@ -715,6 +735,28 @@ export class DiscoveryAdapter {
       : undefined;
 
     return filePath ? normalizePath(filePath) : undefined;
+  }
+
+  /**
+   * The files a class is known by: the source file declaring a class of that
+   * name in the source project, and the file the running class itself was
+   * loaded from. A class from an installed package has only the second, as
+   * the source project never holds files under `node_modules`.
+   */
+  private classFilePaths(
+    className: string | null | undefined,
+    classRef: unknown,
+  ): string[] {
+    const sourceFilePath = this.classFilePath(className);
+    const loadedFilePath = this.runtimeClassFiles.getFilePath(classRef);
+
+    return [
+      ...new Set(
+        [sourceFilePath, loadedFilePath]
+          .filter((filePath): filePath is string => Boolean(filePath))
+          .map(normalizePath),
+      ),
+    ];
   }
 
   /** A symbol token answers to both `Symbol(NAME)` and `NAME`. */
@@ -784,7 +826,13 @@ export class DiscoveryAdapter {
       // token provided elsewhere.
       return exportedItem === NestGraphInspectorModule ||
         matchesAny(this.moduleIgnoreMatchers, [exportName]) ||
-        matchesAny(this.providerIgnoreMatchers, this.tokenNames(exportedItem))
+        matchesAny(this.providerIgnoreMatchers, this.tokenNames(exportedItem)) ||
+        (typeof exportedItem === "function" &&
+          this.pathIgnoreMatchers.length > 0 &&
+          matchesAny(
+            this.pathIgnoreMatchers,
+            this.classFilePaths(exportName, exportedItem),
+          ))
         ? []
         : [exportName];
     });
@@ -938,6 +986,24 @@ export class DiscoveryAdapter {
     return this.isFactoryWrapper(wrapper)
       ? this.factoryName(wrapper)
       : this.wrapperClassName(wrapper);
+  }
+
+  /**
+   * The function `memberClassName` takes its name from: the factory of a
+   * factory wrapper, otherwise the class, or the constructor of the instance
+   * when the wrapper has no class.
+   */
+  private memberClass(wrapper: InstanceWrapper<unknown>): unknown {
+    if (this.isFactoryWrapper(wrapper) || wrapper.metatype) {
+      return wrapper.metatype;
+    }
+
+    const instance: unknown = wrapper.instance;
+
+    return instance &&
+      (typeof instance === "object" || typeof instance === "function")
+      ? instance.constructor
+      : undefined;
   }
 
   /**
