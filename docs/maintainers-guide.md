@@ -59,6 +59,7 @@ Related reading:
 - `pnpm-lock.yaml` — shared lockfile managed by pnpm.
 - `.npmrc` — `shamefully-hoist=false`; a package may only import what it declares, so `lib/` cannot resolve a dependency that consumers installing it from npm would not get.
 - `.gitignore`, `.gitattributes` — repo-wide VCS hygiene.
+- `Dockerfile`, `compose.yaml`, `.env.example`, `.dockerignore`, `docker/` — run `pnpm run dev` (`docker compose up`) and `verify` plus the demo's e2e suites (`docker compose run --rm test`) in a container; see "Docker" in `CONTRIBUTING.md`.
 - `README.md` — project overview, quick start, and links.
 - `SECURITY.md` — vulnerability reporting policy.
 - `LICENSE` — MIT.
