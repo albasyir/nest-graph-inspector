@@ -23,6 +23,7 @@ for the published history.
 ### Changed
 
 - **Direct Run opens on a module's page, beside its graph, instead of in a drawer over it.** Clicking a provider or controller in the navigator opens its module's page on **Inside Module** — what the module declares, as the module deep dive drew it — with Direct Run docked beside the graph, or below it on a phone; clicking another provider or controller there moves the panel to it, and its close button puts it away. The panel runs and inspects exactly as the drawer did, keeps each target's last run while it is put away, and links to the trace as before. A link that opened the drawer on the navigator now opens the module's page on that target. The documentation's Direct Run preview keeps its drawer. Site only: `lib/` is unchanged, so this needs no npm release.
+- **The JSDoc card no longer covers the graph you are pointing at.** Resting on a documented module, provider or controller still shows its JSDoc, but the card now appears in the viewer's bottom-right corner (above the minimap in the navigator) instead of right next to the node, where it hid the node's neighbours and, on Inside Module, the node itself and its Direct Run button. The card no longer catches the pointer, so the graph under it stays clickable; a comment taller than the viewer is cut at its foot. **Show JSDoc on hover** is now remembered across reloads and tabs, and turning it off in the navigator turns it off on Inside Module too. Site only: `lib/` is unchanged, so this needs no npm release.
 
 ## [0.17.0] - 2026-11-21
 
