@@ -30,7 +30,6 @@ import {
   MODULE_EDGE_COLOR,
   PROVIDER_EDGE_COLOR
 } from '~/utils/graph-viewer-edges'
-import { resolveHoverCardPosition } from '~/utils/hover-card-position'
 import {
   hasJsDocPreview,
   parseJsDocPreview,
@@ -115,7 +114,7 @@ type CircularEdgeProps = EdgeProps<FlowEdgeData>
 
 /** How long a pointer has to rest on a node before its JSDoc appears. */
 const JSDOC_HOVER_OPEN_DELAY_MS = 240
-/** How long the card survives the pointer leaving its node, so it can be reached. */
+/** How long the card survives the pointer leaving its node, so a sweep swaps it. */
 const JSDOC_HOVER_CLOSE_DELAY_MS = 140
 
 const EDGE_COLOR_BY_KIND: Readonly<Record<ModuleDeepDiveEdgeKind, string>> = {
@@ -351,22 +350,20 @@ function describeCycles(cycleIds: readonly number[]): string {
     : `Circular dependency ${formatCircularEdgeLabel(cycleIds)}`
 }
 
-// JSDoc hover card — the navigator's behaviour: open after a short rest, and
-// survive the pointer leaving the node long enough to be reached and scrolled.
+// JSDoc hover card — the navigator's behaviour: open after a short rest, in
+// the canvas's bottom-right corner rather than beside the node, so it never
+// covers the node under the pointer; and off wherever the navigator's "Show
+// JSDoc on hover" setting is off.
 
 type JsDocHoverCardState = {
   nodeId: string
   title: string
   kind: 'provider' | 'controller'
   blocks: JsDocPreviewBlock[]
-  left: number
-  top: number
-  /** Placed only once measured, so hidden for the tick in between. */
-  isPositioned: boolean
 }
 
+const showJsDocOnHover = useJsDocOnHoverSetting()
 const jsDocHoverCard = ref<JsDocHoverCardState | null>(null)
-const jsDocHoverCardRef = ref<HTMLElement | null>(null)
 let jsDocHoverOpenTimer: ReturnType<typeof setTimeout> | undefined
 let jsDocHoverCloseTimer: ReturnType<typeof setTimeout> | undefined
 let pendingJsDocHoverNodeId: string | null = null
@@ -378,10 +375,13 @@ function closeJsDocHoverCard(): void {
   jsDocHoverCard.value = null
 }
 
-function openJsDocHoverCard(event: MouseEvent, node: ModuleDeepDiveItemNode): void {
-  const anchor = event.currentTarget
+function openJsDocHoverCard(node: ModuleDeepDiveItemNode): void {
+  if (!showJsDocOnHover.value) {
+    return
+  }
+
   const blocks = parseJsDocPreview(node.jsdoc)
-  if (blocks.length === 0 || !(anchor instanceof HTMLElement)) {
+  if (blocks.length === 0) {
     return
   }
 
@@ -397,41 +397,12 @@ function openJsDocHoverCard(event: MouseEvent, node: ModuleDeepDiveItemNode): vo
       nodeId: node.id,
       title: node.label,
       kind: node.kind,
-      blocks,
-      left: 0,
-      top: 0,
-      isPositioned: false
+      blocks
     }
-    void nextTick(() => positionJsDocHoverCard(node.id, anchor))
   }, JSDOC_HOVER_OPEN_DELAY_MS)
 }
 
-function positionJsDocHoverCard(nodeId: string, anchor: HTMLElement): void {
-  const state = jsDocHoverCard.value
-  const container = containerRef.value
-  const card = jsDocHoverCardRef.value
-  if (!state || state.nodeId !== nodeId || !container || !card || !anchor.isConnected) {
-    return
-  }
-
-  const containerRect = container.getBoundingClientRect()
-  const anchorRect = anchor.getBoundingClientRect()
-  const cardRect = card.getBoundingClientRect()
-  const { left, top } = resolveHoverCardPosition({
-    anchor: {
-      left: anchorRect.left - containerRect.left,
-      top: anchorRect.top - containerRect.top,
-      width: anchorRect.width,
-      height: anchorRect.height
-    },
-    viewport: { width: containerRect.width, height: containerRect.height },
-    card: { width: cardRect.width, height: cardRect.height }
-  })
-
-  jsDocHoverCard.value = { ...state, left, top, isPositioned: true }
-}
-
-/** Lets go of a node without dropping a card the pointer is moving onto. */
+/** Lets go of a node after a moment, so moving to the next one swaps the card. */
 function scheduleJsDocHoverClose(nodeId: string): void {
   if ((jsDocHoverCard.value?.nodeId ?? pendingJsDocHoverNodeId) !== nodeId) {
     return
@@ -446,11 +417,21 @@ function scheduleJsDocHoverClose(nodeId: string): void {
   }, JSDOC_HOVER_CLOSE_DELAY_MS)
 }
 
-function holdJsDocHoverCard(): void {
-  clearTimeout(jsDocHoverCloseTimer)
-}
-
 onBeforeUnmount(closeJsDocHoverCard)
+
+// Turned off — in the navigator's settings, or in another tab — a card already
+// up, or about to open, goes.
+watch(showJsDocOnHover, (isOn) => {
+  if (!isOn) {
+    closeJsDocHoverCard()
+  }
+})
+
+// Another module or another graph: the node a card is about may be gone, and
+// with it the mouseleave that would have closed the card.
+watch([() => props.moduleName, () => props.graphData], () => {
+  closeJsDocHoverCard()
+})
 
 // Direct Run, docked: beside the canvas, or below it on a narrow screen.
 
@@ -626,12 +607,13 @@ function handlePaneClick(): void {
               :class="[
                 `module-graph-node--${itemProps.data.kind}`,
                 {
-                  'module-graph-node--documented': hasJsDocPreview(itemProps.data.jsdoc),
+                  'module-graph-node--documented':
+                    showJsDocOnHover && hasJsDocPreview(itemProps.data.jsdoc),
                   'module-graph-node--runnable': itemProps.data.isRunnable,
                   'module-graph-node--selected': itemProps.id === selectedNodeId
                 }
               ]"
-              @mouseenter="openJsDocHoverCard($event, itemProps.data)"
+              @mouseenter="openJsDocHoverCard(itemProps.data)"
               @mouseleave="scheduleJsDocHoverClose(itemProps.id)"
             >
               <span class="module-graph-node__badge module-graph-node__kind">
@@ -699,12 +681,7 @@ function handlePaneClick(): void {
 
         <div
           v-if="jsDocHoverCard"
-          ref="jsDocHoverCardRef"
           class="module-graph__jsdoc-card"
-          :class="{ 'module-graph__jsdoc-card--positioned': jsDocHoverCard.isPositioned }"
-          :style="{ left: `${jsDocHoverCard.left}px`, top: `${jsDocHoverCard.top}px` }"
-          @mouseenter="holdJsDocHoverCard"
-          @mouseleave="closeJsDocHoverCard"
         >
           <JsDocHoverCard
             :title="jsDocHoverCard.title"
@@ -1083,18 +1060,35 @@ function handlePaneClick(): void {
   text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
 }
 
+/*
+ * In the canvas's bottom-right corner, clear of Vue Flow's controls at the
+ * bottom left. It takes no pointer, so the graph under it stays reachable; a
+ * comment longer than the canvas is cut at its foot.
+ */
 .module-graph__jsdoc-card {
   position: absolute;
+  right: 12px;
+  bottom: 12px;
   z-index: 12;
   width: 320px;
-  max-width: calc(100% - 16px);
-  max-height: calc(100% - 16px);
-  overflow-y: auto;
-  visibility: hidden;
+  max-width: calc(100% - 24px);
+  max-height: calc(100% - 24px);
+  overflow: hidden;
+  pointer-events: none;
+  animation: module-graph-jsdoc-in 120ms ease;
 }
 
-.module-graph__jsdoc-card--positioned {
-  visibility: visible;
+@keyframes module-graph-jsdoc-in {
+  from {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .module-graph__jsdoc-card {
+    animation: none;
+  }
 }
 
 .module-graph__legend {

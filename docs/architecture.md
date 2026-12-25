@@ -1335,10 +1335,14 @@ provider and controller in `GraphOutput` may hold a `jsdoc` string —
 title or an item node. The library extracts a class's *description* only, so
 block tags such as `@param` never reach the viewer; `jsdoc-preview.ts` parses
 what does arrive into paragraphs and bullet lists, and a node with nothing
-documented opens no card and carries no dotted underline. The card is placed by
-`hover-card-position.ts` against the viewer's own box rather than the window's,
-because the viewer hides its overflow. It is on by default; "Show JSDoc on
-hover" in the graph settings panel turns it off.
+documented opens no card and carries no dotted underline. The card stays in the
+viewer's bottom-right corner — above the minimap where the navigator draws one —
+rather than beside the node, and takes no pointer, so it never covers the node
+under the pointer or stands between the pointer and the graph; a comment longer
+than the viewer is cut at its foot. `ModuleGraphViewer.vue` shows the same card
+on the Inside Module view the same way. It is on by default; "Show JSDoc on
+hover" in the graph settings panel turns it off for both views, and the choice
+is kept in local storage (`useJsDocOnHoverSetting`) across reloads and tabs.
 
 ### 3. The in-browser demo
 
